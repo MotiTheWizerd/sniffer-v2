@@ -5,19 +5,16 @@ import type { AppIdentity, PacketRow } from "../types";
 type TrafficTableProps = {
   packets: PacketRow[];
   isRunning: boolean;
+  error: string | null;
 };
 
-export function TrafficTable({ packets, isRunning }: TrafficTableProps) {
+export function TrafficTable({ packets, isRunning, error }: TrafficTableProps) {
   return (
     <section className="traffic-table" aria-label="Packet preview">
       <div className="capture-status">
         <span className={isRunning ? "capture-dot live" : "capture-dot"} />
-        <strong>{isRunning ? "Preview capture running" : "Capture stopped"}</strong>
-        <small>
-          {isRunning
-            ? "The GUI is responding now; backend streaming is the next connection."
-            : "Press Start to test the capture flow in the UI."}
-        </small>
+        <strong>{statusTitle(isRunning, error)}</strong>
+        <small>{statusSubtitle(isRunning, error)}</small>
       </div>
       <div className="table-header">
         <span>Time</span>
@@ -27,7 +24,7 @@ export function TrafficTable({ packets, isRunning }: TrafficTableProps) {
         <span>Protocol</span>
         <span>Info</span>
       </div>
-      {packets.length === 0 ? <div className="empty-row">No packets match the current filters.</div> : null}
+      {packets.length === 0 ? <div className="empty-row">No packets yet.</div> : null}
       {packets.map((packet) => (
         <div className="table-row" key={packet.id}>
           <span>{packet.time}</span>
@@ -44,6 +41,18 @@ export function TrafficTable({ packets, isRunning }: TrafficTableProps) {
       ))}
     </section>
   );
+}
+
+function statusTitle(isRunning: boolean, error: string | null): string {
+  if (error) return "Capture error";
+  if (isRunning) return "Capture running";
+  return "Capture stopped";
+}
+
+function statusSubtitle(isRunning: boolean, error: string | null): string {
+  if (error) return error;
+  if (isRunning) return "Receiving packets from the Rust backend.";
+  return "Press Start to begin a live capture.";
 }
 
 function AppBadge({ app }: { app: AppIdentity }) {

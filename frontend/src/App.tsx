@@ -8,9 +8,6 @@ import { TrafficTable } from "./components/TrafficTable";
 import { useCaptureStream } from "./hooks/useCaptureStream";
 import { useInterfaces } from "./hooks/useInterfaces";
 import { buildCommand } from "./lib/buildCommand";
-import { packetMatches } from "./lib/packetFilter";
-import { parsePositiveInt } from "./lib/utils";
-import { samplePackets } from "./mocks/samplePackets";
 import type { CaptureFilters, Protocol } from "./types";
 
 export function App() {
@@ -38,21 +35,12 @@ export function App() {
 
   const command = buildCommand({ selectedInterface, protocol, port, host, count, hex });
 
-  const packets = useCaptureStream({
+  const { packets, error: captureError } = useCaptureStream({
     isRunning,
     filters,
     countInput: count,
-    initialPackets: samplePackets,
-    onComplete: () => setIsRunning(false)
+    onComplete: () => setIsRunning(false),
   });
-
-  const visiblePackets = React.useMemo(
-    () =>
-      packets
-        .filter((packet) => packetMatches(packet, filters))
-        .slice(0, parsePositiveInt(count) ?? packets.length),
-    [count, filters, packets]
-  );
 
   function toggleCapture() {
     setIsRunning((current) => !current);
@@ -88,7 +76,7 @@ export function App() {
             <CommandPanel command={command} />
           </section>
 
-          <TrafficTable packets={visiblePackets} isRunning={isRunning} />
+          <TrafficTable packets={packets} isRunning={isRunning} error={captureError} />
         </section>
       </section>
     </main>

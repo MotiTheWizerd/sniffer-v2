@@ -20,7 +20,7 @@ export type PacketRow = {
   id: number;
   time: string;
   interfaceName: string;
-  network: "ipv4" | "ipv6" | "arp";
+  network: string;
   app: AppIdentity;
   source: string;
   destination: string;
