@@ -1,4 +1,6 @@
+use std::io;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::{Duration, SystemTime};
 
 use anyhow::{Context, Result, anyhow};
@@ -17,14 +19,34 @@ pub mod parse;
 pub struct CaptureSession {
     args: CaptureArgs,
     bus: PacketBus,
+    stop: Option<Arc<AtomicBool>>,
 }
 
 impl CaptureSession {
     pub fn new(args: CaptureArgs, bus: PacketBus) -> Self {
-        Self { args, bus }
+        Self {
+            args,
+            bus,
+            stop: None,
+        }
+    }
+
+    pub fn with_stop_signal(mut self, stop: Arc<AtomicBool>) -> Self {
+        self.stop = Some(stop);
+        self
     }
 
     pub fn run(mut self) -> Result<()> {
+        let result = self.execute();
+        let terminal = match &result {
+            Ok(()) => Lifecycle::Stopped,
+            Err(err) => Lifecycle::Error(format!("{err:#}")),
+        };
+        self.bus.lifecycle(&terminal);
+        result
+    }
+
+    fn execute(&mut self) -> Result<()> {
         let interface = find_interface(&self.args.interface)?;
         let interface_name: Arc<str> = Arc::from(interface.name.as_str());
         let filter = PacketFilter::from_args(&self.args)?;
@@ -47,6 +69,10 @@ impl CaptureSession {
 
         let mut seen = 0usize;
         loop {
+            if self.stop_requested() {
+                break;
+            }
+
             match rx.next() {
                 Ok(packet) => {
                     let frame: Arc<[u8]> = Arc::from(packet);
@@ -68,17 +94,26 @@ impl CaptureSession {
                         break;
                     }
                 }
-                Err(err) => {
-                    let error = anyhow!(err).context("capture failed");
-                    self.bus.lifecycle(&Lifecycle::Error(error.to_string()));
-                    return Err(error);
-                }
+                Err(err) if is_timeout(&err) => continue,
+                Err(err) => return Err(anyhow!(err).context("capture failed")),
             }
         }
 
-        self.bus.lifecycle(&Lifecycle::Stopped);
         Ok(())
     }
+
+    fn stop_requested(&self) -> bool {
+        self.stop
+            .as_ref()
+            .is_some_and(|flag| flag.load(Ordering::Relaxed))
+    }
+}
+
+fn is_timeout(err: &io::Error) -> bool {
+    matches!(
+        err.kind(),
+        io::ErrorKind::WouldBlock | io::ErrorKind::TimedOut | io::ErrorKind::Interrupted
+    )
 }
 
 fn find_interface(interface: &str) -> Result<NetworkInterface> {

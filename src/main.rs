@@ -5,6 +5,7 @@ mod event;
 mod server;
 mod sink;
 mod util;
+mod wire;
 
 use anyhow::Result;
 use clap::Parser;
