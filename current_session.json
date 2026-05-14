@@ -2,29 +2,41 @@
   "project": "sniffer",
   "session_date": "2026-05-14",
   "session_owner": "Moti + Claude (Opus 4.7)",
-  "summary": "First session on the sniffer project. Onboarded by reading README.md, Cargo.toml, src/main.rs, frontend/package.json, frontend/src/main.tsx, and configs. Verified the Rust backend (cargo check passes) and ran TypeScript checks on the frontend (currently broken — see open_issues).",
+  "summary": "Recovery session after the previous one was corrupted. The planned backend refactor (split 507-line src/main.rs into bus/capture/cli/event/sink/util modules with a CapturedPacket event, PacketBus, PacketSink trait, and Lifecycle signals) is now complete. cargo build passes; `sniffer interfaces` produces the same output as before. Stdout capture behavior is preserved end-to-end — no behavior change shipped, only structure.",
   "stack": {
-    "backend": "Rust 2024 edition. Crates: clap (derive), anyhow, pnet 0.35. Single binary at src/main.rs (~507 lines).",
-    "frontend": "Vite 7 + React 19 + TypeScript 5.9 + lucide-react icons. Single src/main.tsx (~573 lines), styles.css. Static mockup only — no backend wiring yet."
+    "backend": "Rust 2024 edition. Crates: clap (derive), anyhow, pnet 0.35. Binary is now a slim main.rs that wires CLI -> PacketBus -> CaptureSession with a StdoutSink registered by default.",
+    "frontend": "Vite 7 + React 19 + TypeScript 5.9 + lucide-react icons. Static mockup only — still broken on `npm run build` (see open_issues from prior session)."
   },
   "architecture_notes": [
-    "Backend exposes two clap subcommands: `interfaces` (list) and `capture` (CaptureArgs).",
-    "Capture pipeline: pnet datalink::channel -> Ethernet/IPv4/IPv6 parsers -> TCP/UDP/ICMP/ARP summaries -> stdout println per packet, optional hex preview.",
-    "PacketFilter (protocol/port/host/count) is applied after parsing.",
-    "Frontend builds a CLI command string from form inputs and shows a fake packet table on an interval timer. No IPC / streaming yet."
+    "src/main.rs: parses CLI, builds PacketBus, registers StdoutSink, runs CaptureSession. Also owns list_interfaces() for the `interfaces` subcommand.",
+    "src/cli.rs: Cli / Command / CaptureArgs (clap derive).",
+    "src/event.rs: CapturedPacket { timestamp, interface: Arc<str>, frame: Arc<[u8]>, summary }; Lifecycle { Started, Stopped, Error }. payload_bytes() helper slices frame via summary.payload range.",
+    "src/bus.rs: PacketBus { sinks: Vec<Box<dyn PacketSink>> } with register / publish / lifecycle. Sync, in-thread fan-out — no tokio.",
+    "src/sink/mod.rs: trait PacketSink: Send { on_packet, on_lifecycle default no-op }. Errors are absorbed by sinks; on_packet returns ().",
+    "src/sink/stdout.rs: StdoutSink — current println! behavior with optional hex preview.",
+    "src/capture/mod.rs: CaptureSession owns args + PacketBus; opens pnet datalink channel; emits Lifecycle::Started, runs the rx loop, publishes CapturedPacket per matching frame, emits Lifecycle::Stopped or Error.",
+    "src/capture/filter.rs: PacketFilter + ProtocolFilter (applied inside CaptureSession before publish — single source of truth).",
+    "src/capture/parse.rs: PacketSummary with payload as Range<usize> into the frame (zero-copy). Ethernet/IPv4/IPv6 + TCP/UDP/ICMP/ARP. Kept in one file for now; will split when DNS/HTTP land.",
+    "src/util.rs: format_timestamp + print_hex_preview helpers."
+  ],
+  "design_decisions": [
+    "CapturedPacket owns its data via Arc<[u8]> + Arc<str> — one frame alloc, shared across sinks. Revisit only if profiling complains at 10k+ pps.",
+    "PacketSummary.payload is Range<usize> rather than &[u8] so the event has no lifetimes and can cross the bus freely.",
+    "Lifecycle (Started/Stopped/Error) is first-class on the sink trait — future SSE/HTTP sink will not have to invent its own 'capture ended' signal.",
+    "Bus is sync and dumb. The eventual HTTP/SSE sink will own its own tokio runtime + mpsc internally.",
+    "Filter lives in capture, not as a sink — defines 'what enters the event stream', not 'what each consumer wants'."
   ],
   "open_issues": [
-    "frontend: TypeScript errors block `npm run build`. Missing helpers `packetMatches` and `parsePositiveInt`. `makePreviewPacket` signature `(id, protocol, port)` doesn't match its caller which passes an options object. All preview templates omit required PacketRow fields `interfaceName` and `network`.",
-    "frontend: tsconfig.node.json sets noEmit-incompatible config; tsc -b complains TS6310 ('Referenced project ... may not disable emit').",
-    "no real git history: `.git/` exists but is empty. README.md `git push` workflow won't work until `git init` + a remote are configured.",
-    "semantix-connector / semantix-indexer are not installed in this project — onboarding had to be manual."
+    "frontend: TypeScript errors still block `npm run build` (missing packetMatches & parsePositiveInt helpers, makePreviewPacket signature mismatch, PacketRow literals missing interfaceName + network, tsconfig.node.json TS6310). Untouched this session.",
+    "git: branch master has one commit (6fb035e initial commit). All new modules are untracked. Refactor is not yet committed — waiting on Moti's go-ahead.",
+    "no end-to-end live-capture smoke test was run (would need sudo / CAP_NET_RAW). `interfaces` subcommand confirmed working; capture loop only verified via compile + read-through."
   ],
   "suggested_next_steps": [
-    "Fix the frontend TypeScript errors so `npm run build` passes (define packetMatches & parsePositiveInt, align makePreviewPacket signature, add interfaceName + network to all PacketRow literals).",
-    "Initialize git properly (`git init`, baseline commit, add remote) so the agreed commit/push flow works.",
-    "Wire the React UI to live Rust output — pick an IPC (Tauri vs. a sidecar HTTP/SSE server) and stream PacketSummary records.",
-    "Emit structured output from the Rust binary (JSONL behind a `--json` flag) so the frontend doesn't have to parse human-readable lines.",
-    "Add the README-promised features: DNS decoding, HTTP request-line detection, save-to-file (pcap or jsonl)."
+    "Commit the refactor (git add . / commit / push) per Moti's standard flow once he says go.",
+    "Add a JSONL sink (sink/jsonl.rs) — easy now that the bus exists; lets the frontend stop scraping human-readable lines.",
+    "Then wire the React UI to live Rust output via either a Tauri sidecar or an SSE HTTP sink (the bus is ready for it).",
+    "Fix the frontend TypeScript errors carried over from prior session.",
+    "Add the README-promised features: DNS decoding, HTTP request-line detection, save-to-pcap."
   ],
-  "next_session_recommendation": "Start with the frontend TS fixes (small, well-scoped) and the git init, then decide on the backend->frontend transport before adding new packet decoders."
+  "next_session_recommendation": "If the refactor commit hasn't happened yet, do that first. Then either tackle the JSONL sink (small, unlocks frontend wiring) or the frontend TS fixes (small, well-scoped). Decide the backend->frontend transport (SSE vs. Tauri sidecar) before adding new packet decoders."
 }

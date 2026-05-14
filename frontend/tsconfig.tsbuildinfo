@@ -1,1 +1,1 @@
-{"root":["./src/main.tsx"],"version":"5.9.3"}
+{"root":["./src/App.tsx","./src/main.tsx","./src/types.ts","./src/components/CommandPanel.tsx","./src/components/FiltersPanel.tsx","./src/components/Sidebar.tsx","./src/components/Topbar.tsx","./src/components/TrafficTable.tsx","./src/hooks/useCaptureStream.ts","./src/hooks/useInterfaces.ts","./src/lib/api.ts","./src/lib/buildCommand.ts","./src/lib/packetFilter.ts","./src/lib/utils.ts","./src/mocks/previewPackets.ts","./src/mocks/samplePackets.ts"],"version":"5.9.3"}
