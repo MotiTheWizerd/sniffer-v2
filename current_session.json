@@ -1,0 +1,30 @@
+{
+  "project": "sniffer",
+  "session_date": "2026-05-14",
+  "session_owner": "Moti + Claude (Opus 4.7)",
+  "summary": "First session on the sniffer project. Onboarded by reading README.md, Cargo.toml, src/main.rs, frontend/package.json, frontend/src/main.tsx, and configs. Verified the Rust backend (cargo check passes) and ran TypeScript checks on the frontend (currently broken — see open_issues).",
+  "stack": {
+    "backend": "Rust 2024 edition. Crates: clap (derive), anyhow, pnet 0.35. Single binary at src/main.rs (~507 lines).",
+    "frontend": "Vite 7 + React 19 + TypeScript 5.9 + lucide-react icons. Single src/main.tsx (~573 lines), styles.css. Static mockup only — no backend wiring yet."
+  },
+  "architecture_notes": [
+    "Backend exposes two clap subcommands: `interfaces` (list) and `capture` (CaptureArgs).",
+    "Capture pipeline: pnet datalink::channel -> Ethernet/IPv4/IPv6 parsers -> TCP/UDP/ICMP/ARP summaries -> stdout println per packet, optional hex preview.",
+    "PacketFilter (protocol/port/host/count) is applied after parsing.",
+    "Frontend builds a CLI command string from form inputs and shows a fake packet table on an interval timer. No IPC / streaming yet."
+  ],
+  "open_issues": [
+    "frontend: TypeScript errors block `npm run build`. Missing helpers `packetMatches` and `parsePositiveInt`. `makePreviewPacket` signature `(id, protocol, port)` doesn't match its caller which passes an options object. All preview templates omit required PacketRow fields `interfaceName` and `network`.",
+    "frontend: tsconfig.node.json sets noEmit-incompatible config; tsc -b complains TS6310 ('Referenced project ... may not disable emit').",
+    "no real git history: `.git/` exists but is empty. README.md `git push` workflow won't work until `git init` + a remote are configured.",
+    "semantix-connector / semantix-indexer are not installed in this project — onboarding had to be manual."
+  ],
+  "suggested_next_steps": [
+    "Fix the frontend TypeScript errors so `npm run build` passes (define packetMatches & parsePositiveInt, align makePreviewPacket signature, add interfaceName + network to all PacketRow literals).",
+    "Initialize git properly (`git init`, baseline commit, add remote) so the agreed commit/push flow works.",
+    "Wire the React UI to live Rust output — pick an IPC (Tauri vs. a sidecar HTTP/SSE server) and stream PacketSummary records.",
+    "Emit structured output from the Rust binary (JSONL behind a `--json` flag) so the frontend doesn't have to parse human-readable lines.",
+    "Add the README-promised features: DNS decoding, HTTP request-line detection, save-to-file (pcap or jsonl)."
+  ],
+  "next_session_recommendation": "Start with the frontend TS fixes (small, well-scoped) and the git init, then decide on the backend->frontend transport before adding new packet decoders."
+}
