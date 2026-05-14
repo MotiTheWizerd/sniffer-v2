@@ -60,6 +60,10 @@ pub struct CaptureArgs {
     #[arg(long, default_value_t = 64)]
     pub hex_bytes: usize,
 
+    /// Emit one JSON object per packet to stdout instead of human-readable lines.
+    #[arg(long, default_value_t = false)]
+    pub json: bool,
+
     /// Read timeout in milliseconds.
     #[arg(long, default_value_t = 1000)]
     pub timeout_ms: u64,

@@ -1,6 +1,6 @@
 use std::time::{Duration, SystemTime};
 
-pub fn tcp_flags(flags: u8) -> String {
+pub fn tcp_flag_names(flags: u8) -> Vec<&'static str> {
     let mut names = Vec::new();
     if flags & 0x01 != 0 {
         names.push("FIN");
@@ -26,7 +26,11 @@ pub fn tcp_flags(flags: u8) -> String {
     if flags & 0x80 != 0 {
         names.push("CWR");
     }
+    names
+}
 
+pub fn tcp_flags(flags: u8) -> String {
+    let names = tcp_flag_names(flags);
     if names.is_empty() {
         "-".to_string()
     } else {

@@ -1,5 +1,6 @@
 use crate::event::{CapturedPacket, Lifecycle};
 
+pub mod jsonl;
 pub mod stdout;
 
 pub trait PacketSink: Send {

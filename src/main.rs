@@ -13,6 +13,7 @@ use pnet::datalink;
 use crate::bus::PacketBus;
 use crate::capture::CaptureSession;
 use crate::cli::{Cli, Command};
+use crate::sink::jsonl::JsonlSink;
 use crate::sink::stdout::StdoutSink;
 
 fn main() -> Result<()> {
@@ -22,7 +23,11 @@ fn main() -> Result<()> {
         Command::Interfaces => list_interfaces(),
         Command::Capture(args) => {
             let mut bus = PacketBus::new();
-            bus.register(Box::new(StdoutSink::new(args.hex, args.hex_bytes)));
+            if args.json {
+                bus.register(Box::new(JsonlSink::stdout()));
+            } else {
+                bus.register(Box::new(StdoutSink::new(args.hex, args.hex_bytes)));
+            }
 
             CaptureSession::new(args, bus).run()
         }
